@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎓 Estadística Aventura — Juego Educativo</title>
+<style>
+  /* MANTENIENDO GRÁFICOS ORIGINALES */
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Press Start 2P', monospace;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  #game-wrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #hud {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    background: #111133;
+    border: 3px solid #4444ff;
+    border-radius: 4px;
+    font-size: 9px;
+    color: #aaaaff;
+  }
+
+  #hud .hud-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  #hud .hud-val { font-size: 13px; color: #ffdd44; }
+  #hud .lives { color: #ff4444; font-size: 13px; }
+
+  canvas {
+    display: block;
+    border: 4px solid #4444ff;
+    border-radius: 4px;
+    image-rendering: pixelated;
+    cursor: none;
+  }
+
+  #controls {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 16px;
+    background: #111133;
+    border: 3px solid #333366;
+    border-radius: 4px;
+    font-size: 7px;
+    color: #6666aa;
+  }
+
+  .overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 800px;
+    height: 480px;
+    background: rgba(5, 5, 20, 0.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 16px;
+    border: 4px solid #4444ff;
+    border-radius: 4px;
+  }
+
+  .overlay h1 { font-size: 22px; color: #ffdd44; text-shadow: 3px 3px #aa8800; text-align: center; line-height: 1.5; }
+  .overlay h2 { font-size: 13px; color: #aaaaff; text-align: center; line-height: 1.8; }
+  .overlay p  { font-size: 9px; color: #8888cc; text-align: center; line-height: 2; max-width: 600px; }
+
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    background: #2222aa;
+    color: #ffdd44;
+    border: 3px solid #ffdd44;
+    padding: 12px 28px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.1s;
+    text-transform: uppercase;
+  }
+  .btn:hover { background: #ffdd44; color: #111; transform: scale(1.05); }
+
+  #download-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    background: #003322;
+    color: #00ffaa;
+    border: 2px solid #00ffaa;
+    padding: 8px 16px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.1s;
+    text-decoration: none;
+    display: inline-block;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="hud">
+    <div class="hud-item"><span>PUNTOS</span><span class="hud-val" id="h-score">000000</span></div>
+    <div class="hud-item"><span>NIVEL</span><span class="hud-val" id="h-level">1</span></div>
+    <div class="hud-item"><span>MONEDAS</span><span class="hud-val" id="h-coins">0</span></div>
+    <div class="hud-item"><span>VIDAS</span><span class="lives" id="h-lives">♥ ♥ ♥</span></div>
+    <div class="hud-item"><span>LETRAS G.</span><span class="hud-val" id="h-letters">0/5</span></div>
+  </div>
+
+  <canvas id="gameCanvas" width="800" height="480"></canvas>
+
+  <div id="controls">
+    <span>← → MOVER &nbsp;|&nbsp; ↑ SALTAR &nbsp;|&nbsp; SHIFT CORRER</span>
+    <span>ESC PAUSA &nbsp;|&nbsp; <a id="download-btn" href="#" onclick="downloadGame(event)">⬇ DESCARGAR JUEGO</a></span>
+  </div>
+
+  <div class="overlay" id="start-screen">
+    <h1>🎓 ESTADÍSTICA<br>AVENTURA</h1>
+    <h2>Módulo 2: Probabilidad y Distribuciones</h2>
+    <p>¡Hola Sigma! Ayúdanos a recolectar los parámetros perdidos.<br>
+       Debes juntar las 5 letras griegas para completar el nivel.<br>
+       Evita los "Errores de Muestreo" (enemigos rojos).</p>
+    <button class="btn" onclick="startGame()">¡EMPEZAR AVENTURA!</button>
+  </div>
+
+  <div class="overlay" id="gameover-screen" style="display:none">
+    <h1>💀 GAME OVER</h1>
+    <h2 id="go-score">Puntuación: 0</h2>
+    <p id="go-msg"></p>
+    <button class="btn" onclick="restartGame()">REINTENTAR</button>
+  </div>
+
+  <div class="overlay" id="win-screen" style="display:none">
+    <h1>🏆 ¡NIVEL COMPLETADO!</h1>
+    <h2 id="win-score">Puntuación: 0</h2>
+    <p id="win-msg"></p>
+    <button class="btn" onclick="nextLevel()">SIGUIENTE NIVEL</button>
+  </div>
+
+  <div class="overlay" id="pause-screen" style="display:none">
+    <h1>⏸ PAUSA</h1>
+    <button class="btn" onclick="togglePause()">CONTINUAR</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// 🔊 SISTEMA DE SONIDO INTEGRADO
+// ═══════════════════════════════════════
+
+const sounds = {
+  jump: new Audio('https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg'),
+  coin: new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg'),
+  hit: new Audio('https://actions.google.com/sounds/v1/cartoon/boing.ogg'),
+  win: new Audio('https://actions.google.com/sounds/v1/cartoon/concussive_drum_hit.ogg')
+};
+
+const music = new Audio('https://actions.google.com/sounds/v1/ambiences/bird_forest_ambience.ogg');
+music.loop = true;
+music.volume = 0.3;
+
+// ═══════════════════════════════════════
+// CONFIGURACIÓN DEL MOTOR
+// ═══════════════════════════════════════
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = 'start'; // start, playing, paused, gameover, win
+let score = 0;
+let lives = 3;
+let coins = 0;
+let currentLevel = 1;
+let lettersCollected = 0;
+const lettersNeeded = 5;
+let frameCount = 0;
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Escape') togglePause();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ═══════════════════════════════════════
+// ASSETS & NIVELES (GRÁFICOS ORIGINALES)
+// ═══════════════════════════════════════
+const LEVEL_THEMES = [
+  { sky: '#5c94fc', ground: '#a0522d', groundTop: '#228b22' },
+  { sky: '#1a0533', ground: '#4a2060', groundTop: '#7b2d8b' },
+  { sky: '#ff6b35', ground: '#8b4513', groundTop: '#cd853f' }
+];
+
+function buildLevel(num) {
+  const theme = LEVEL_THEMES[(num - 1) % LEVEL_THEMES.length];
+  
+  const platforms = [
+    { x: 0, y: 400, w: 3200, h: 80, type: 'ground' },
+    { x: 200, y: 300, w: 100, h: 20 },
+    { x: 400, y: 220, w: 120, h: 20 },
+    { x: 650, y: 320, w: 100, h: 20 },
+    { x: 850, y: 200, w: 150, h: 20 },
+    { x: 1100, y: 300, w: 100, h: 20 },
+    { x: 1300, y: 220, w: 120, h: 20 },
+    { x: 1600, y: 300, w: 100, h: 20 },
+    { x: 1850, y: 200, w: 150, h: 20 },
+    { x: 2100, y: 300, w: 100, h: 20 },
+    { x: 2400, y: 220, w: 120, h: 20 },
+  ];
+
+  const letterSymbols = ['μ', 'σ', 'Σ', 'x̄', 'n'];
+  const letters = [];
+  for (let i = 0; i < 5; i++) {
+    letters.push({
+      x: 500 + i * 500,
+      y: 150,
+      symbol: letterSymbols[i],
+      collected: false
+    });
+  }
+
+  const coinList = [];
+  for (let i = 0; i < 30; i++) {
+    coinList.push({ x: 300 + i * 100, y: 350, collected: false });
+  }
+
+  const enemies = [
+    { x: 600, y: 370, vx: -2, w: 30, h: 30, alive: true },
+    { x: 1200, y: 370, vx: -2.5, w: 30, h: 30, alive: true },
+    { x: 1800, y: 370, vx: -3, w: 30, h: 30, alive: true },
+    { x: 2500, y: 370, vx: -2, w: 30, h: 30, alive: true },
+  ];
+
+  return {
+    platforms,
+    letters,
+    coinList,
+    enemies,
+    flag: { x: 3000, y: 160, w: 40, h: 240 },
+    theme,
+    worldWidth: 3200
+  };
+}
+
+let level = buildLevel(1);
+let player = {
+  x: 50, y: 300, w: 32, h: 40,
+  vx: 0, vy: 0,
+  onGround: false,
+  facing: 1,
+  invincible: 0
+};
+
+let cameraX = 0;
+
+// ═══════════════════════════════════════
+// LÓGICA DE JUEGO
+// ═══════════════════════════════════════
+
+function update() {
+  if (gameState !== 'playing') return;
+
+  // Movimiento
+  const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 6 : 4;
+  if (keys['ArrowLeft']) { player.vx = -speed; player.facing = -1; }
+  else if (keys['ArrowRight']) { player.vx = speed; player.facing = 1; }
+  else { player.vx *= 0.8; }
+
+  // Salto con SONIDO
+  if ((keys['ArrowUp'] || keys['Space']) && player.onGround) {
+    player.vy = -14;
+    player.onGround = false;
+    sounds.jump.currentTime = 0;
+    sounds.jump.play();
+  }
+
+  player.vy += 0.6; // Gravedad
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Colisiones Plataformas
+  player.onGround = false;
+  level.platforms.forEach(p => {
+    if (rectIntersect(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+      if (player.vy > 0 && player.y + player.h - player.vy <= p.y) {
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.vy < 0 && player.y - player.vy >= p.y + p.h) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
+    }
+  });
+
+  // Coleccionables con SONIDO
+  level.coinList.forEach(c => {
+    if (!c.collected && rectIntersect(player.x, player.y, player.w, player.h, c.x, c.y, 20, 20)) {
+      c.collected = true;
+      score += 100;
+      coins++;
+      sounds.coin.currentTime = 0;
+      sounds.coin.play();
+      updateHUD();
+    }
+  });
+
+  level.letters.forEach(l => {
+    if (!l.collected && rectIntersect(player.x, player.y, player.w, player.h, l.x, l.y, 30, 30)) {
+      l.collected = true;
+      lettersCollected++;
+      score += 500;
+      sounds.coin.currentTime = 0;
+      sounds.coin.play();
+      updateHUD();
+    }
+  });
+
+  // Enemigos con SONIDO (daño)
+  if (player.invincible > 0) player.invincible--;
+  level.enemies.forEach(e => {
+    if (!e.alive) return;
+    e.x += e.vx;
+    if (e.x < 0 || e.x > level.worldWidth) e.vx *= -1;
+
+    if (rectIntersect(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
+      if (player.vy > 0 && player.y < e.y) {
+        e.alive = false;
+        player.vy = -10;
+        score += 200;
+      } else if (player.invincible === 0) {
+        playerHit();
+      }
+    }
+  });
+
+  // Límites
+  if (player.x < 0) player.x = 0;
+  if (player.y > 500) playerDie();
+
+  // Meta
+  if (player.x > level.flag.x && lettersCollected >= lettersNeeded) {
+    levelComplete();
+  }
+
+  // Cámara
+  cameraX = player.x - 300;
+  if (cameraX < 0) cameraX = 0;
+  if (cameraX > level.worldWidth - 800) cameraX = level.worldWidth - 800;
+}
+
+function rectIntersect(x1, y1, w1, h1, x2, y2, w2, h2) {
+  return x2 < x1 + w1 && x2 + w2 > x1 && y2 < y1 + h1 && y2 + h2 > y1;
+}
+
+// ═══════════════════════════════════════
+// ACCIONES Y ESTADOS (CON INTEGRACIÓN DE SONIDO)
+// ═══════════════════════════════════════
+
+function startGame() {
+  document.getElementById('start-screen').style.display = 'none';
+  music.currentTime = 0;
+  music.play();
+  initLevel(1);
+  gameState = 'playing';
+}
+
+function playerHit() {
+  sounds.hit.currentTime = 0;
+  sounds.hit.play();
+  lives--;
+  player.invincible = 60;
+  updateHUD();
+  if (lives <= 0) gameOver();
+}
+
+function playerDie() {
+  lives--;
+  updateHUD();
+  if (lives <= 0) {
+    gameOver();
+  } else {
+    player.x = 50;
+    player.y = 300;
+    player.vy = 0;
+    player.invincible = 60;
+  }
+}
+
+function togglePause() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    music.pause();
+    document.getElementById('pause-screen').style.display = 'flex';
+  } else if (gameState === 'paused') {
+    gameState = 'playing';
+    music.play();
+    document.getElementById('pause-screen').style.display = 'none';
+  }
+}
+
+function gameOver() {
+  music.pause();
+  gameState = 'gameover';
+  document.getElementById('go-score').textContent = `Puntuación: ${score}`;
+  const msgs = [
+    'No olvides: representatividad > tamaño de muestra.',
+    'El Error Estándar = σ/√n. ¡Practica más!',
+    'μ es la media poblacional, x̄ es la muestral. ¡Recuérdalo!',
+  ];
+  document.getElementById('go-msg').textContent = msgs[Math.floor(Math.random() * msgs.length)];
+  document.getElementById('gameover-screen').style.display = 'flex';
+}
+
+function levelComplete() {
+  sounds.win.currentTime = 0;
+  sounds.win.play();
+  gameState = 'win';
+  score += 5000;
+  document.getElementById('win-score').textContent = `Puntuación: ${score}`;
+  const msgs = [
+    '¡Dominaste el Módulo 2! El TLC es tu aliado.',
+    '¡Excelente! μ, σ y el TLC son la base de la inferencia.',
+    '¡Perfecto! Ya puedes construir Intervalos de Confianza.',
+  ];
+  document.getElementById('win-msg').textContent = msgs[(currentLevel - 1) % msgs.length];
+  document.getElementById('win-screen').style.display = 'flex';
+  updateHUD();
+}
+
+function restartGame() {
+  score = 0; lives = 3; coins = 0; currentLevel = 1;
+  document.getElementById('gameover-screen').style.display = 'none';
+  music.currentTime = 0;
+  music.play();
+  initLevel(1);
+  gameState = 'playing';
+}
+
+function nextLevel() {
+  currentLevel++;
+  document.getElementById('win-screen').style.display = 'none';
+  initLevel(currentLevel);
+  gameState = 'playing';
+}
+
+function initLevel(n) {
+  level = buildLevel(n);
+  player.x = 50;
+  player.y = 300;
+  player.vx = 0;
+  player.vy = 0;
+  lettersCollected = 0;
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('h-score').textContent = score.toString().padStart(6, '0');
+  document.getElementById('h-level').textContent = currentLevel;
+  document.getElementById('h-coins').textContent = coins;
+  document.getElementById('h-letters').textContent = `${lettersCollected}/${lettersNeeded}`;
+  const hearts = ['', '♥', '♥ ♥', '♥ ♥ ♥'];
+  document.getElementById('h-lives').textContent = hearts[lives] || '';
+}
+
+// ═══════════════════════════════════════
+// RENDERIZADO (GRÁFICOS ORIGINALES)
+// ═══════════════════════════════════════
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Fondo
+  ctx.fillStyle = level.theme.sky;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  // Dibujar Plataformas
+  level.platforms.forEach(p => {
+    ctx.fillStyle = level.theme.ground;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = level.theme.groundTop;
+    ctx.fillRect(p.x, p.y, p.w, 6);
+  });
+
+  // Dibujar Monedas
+  level.coinList.forEach(c => {
+    if (!c.collected) {
+      ctx.fillStyle = '#ffdd44';
+      ctx.beginPath();
+      ctx.arc(c.x + 10, c.y + 10, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#aa8800';
+      ctx.stroke();
+    }
+  });
+
+  // Dibujar Letras Griegas
+  level.letters.forEach(l => {
+    if (!l.collected) {
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 24px Arial';
+      ctx.fillText(l.symbol, l.x, l.y + 24);
+    }
+  });
+
+  // Dibujar Enemigos
+  level.enemies.forEach(e => {
+    if (e.alive) {
+      ctx.fillStyle = '#ff4444';
+      ctx.fillRect(e.x, e.y, e.w, e.h);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(e.x + 5, e.y + 8, 5, 5);
+      ctx.fillRect(e.x + 20, e.y + 8, 5, 5);
+    }
+  });
+
+  // Meta
+  ctx.fillStyle = '#555';
+  ctx.fillRect(level.flag.x, level.flag.y, 8, level.flag.h);
+  ctx.fillStyle = (lettersCollected >= lettersNeeded) ? '#00ff00' : '#ff0000';
+  ctx.fillRect(level.flag.x + 8, level.flag.y, 40, 30);
+
+  // Jugador
+  if (!(player.invincible % 10 > 5)) {
+    ctx.fillStyle = '#2244aa';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    // Cara
+    ctx.fillStyle = '#ffdbac';
+    ctx.fillRect(player.x + (player.facing === 1 ? 15 : 5), player.y + 5, 12, 12);
+  }
+
+  ctx.restore();
+
+  update();
+  requestAnimationFrame(draw);
+}
+
+// ── DESCARGA ───────────────────────────────────────────────────────
+function downloadGame(e) {
+  e.preventDefault();
+  const html = document.documentElement.outerHTML;
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'estadistica_aventura.html';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+draw();
+</script>
+</body>
+</html>
